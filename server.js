@@ -18,6 +18,8 @@ const app = express();
 
 app.use(express.json());
 app.use(cors());
+// Обслуговуємо статичні файли з папки public
+app.use(express.static('public'));
 
 // =====================================================
 // ПІДКЛЮЧЕННЯ ДО MONGODB

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Вхід — Cat Cafe</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <main class="screen auth-screen">
+      <div class="card card--auth">
+        <div class="card__header">Вхід</div>
+        <form id="login-form" class="form">
+          <label class="form__label">
+            <span>Пошта</span>
+            <input type="email" id="login-email" placeholder="example@mail.com" required />
+          </label>
+          <label class="form__label">
+            <span>Пароль</span>
+            <input type="password" id="login-password" placeholder="********" required />
+          </label>
+          <div class="form__actions">
+            <button type="submit" class="btn btn--primary">Увійти</button>
+          </div>
+        </form>
+        <div class="card__footer card__footer--small">
+          <a href="register.html" class="btn btn--link">Створити аккаунт</a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>

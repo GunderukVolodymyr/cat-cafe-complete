@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Профіль — Cat Cafe</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <section class="screen profile-screen">
+      <header class="topbar topbar--small">
+        <nav class="topbar__nav">
+          <a class="topbar__link" href="home.html">Головна</a>
+          <a class="topbar__link" href="about.html">Про нас</a>
+          <a class="topbar__link" href="events.html">Події</a>
+          <a class="topbar__link" href="reviews.html">Відгуки</a>
+          <a class="topbar__link" href="cats.html">Котики</a>
+          <a class="topbar__link" href="menu.html">Меню</a>
+        </nav>
+        <div class="topbar__profile">
+          <a class="topbar__link logout-link" href="#">Вийти</a>
+        </div>
+      </header>
+
+      <div class="profile-layout">
+        <div class="profile-summary">
+          <div class="profile-avatar"></div>
+          <h2 id="profile-name">Ім’я користувача</h2>
+          <p>Телефон: <span id="profile-phone">+380 123456789</span></p>
+          <p>Пошта: <span id="profile-email">email@example.com</span></p>
+          <p>Пароль: <span id="profile-password">***********</span></p>
+          <div class="profile-actions">
+            <button class="btn btn--secondary">Редагувати дані</button>
+            <button class="btn btn--secondary">Змінити пароль</button>
+          </div>
+        </div>
+        <div class="profile-orders">
+          <h3>Історія замовлень</h3>
+          <p class="profile-empty">У вас немає історії замовлень</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Назва продукту</th>
+                <th>Кількість</th>
+                <th>Ціна</th>
+                <th>Дата</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3">Загальна вартість чеку:</td>
+                <td>—</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>

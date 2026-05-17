@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Відгуки — Cat Cafe</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <section class="screen reviews-screen">
+      <header class="topbar topbar--small">
+        <nav class="topbar__nav">
+          <a class="topbar__link" href="home.html">Головна</a>
+          <a class="topbar__link" href="about.html">Про нас</a>
+          <a class="topbar__link" href="events.html">Події</a>
+          <a class="topbar__link topbar__link--active" href="reviews.html">Відгуки</a>
+          <a class="topbar__link" href="cats.html">Котики</a>
+          <a class="topbar__link" href="menu.html">Меню</a>
+        </nav>
+        <div class="topbar__profile">
+          <a id="user-link" class="topbar__profile-link" href="profile.html">Профіль</a>
+          <a class="topbar__link logout-link" href="#">Вийти</a>
+        </div>
+      </header>
+
+      <div class="reviews-layout">
+        <aside class="reviews-summary">
+          <div class="reviews-score">
+            <span class="reviews-score__value">4.6</span>
+            <span class="reviews-score__stars">★★★★★</span>
+          </div>
+          <p>Рейтинг наших гостей</p>
+          <div class="reviews-avatar">
+            <img src="https://i.pinimg.com/736x/74/2d/9a/742d9ade878b0efeae1140a2e82f6f4a.jpg" alt="Кіт" />
+          </div>
+        </aside>
+
+        <main class="reviews-main">
+          <div class="review-box review-box--submit">
+            <div class="review-box__header">
+              <span id="review-user-name">Ім’я користувача</span>
+              <span id="review-date">Дата: __.__.____</span>
+            </div>
+            <form id="review-form" class="review-form">
+              <textarea id="review-text" placeholder="Напишіть відгук" required></textarea>
+              <div class="review-form__bottom">
+                <div class="review-rating">
+                  <label>Рейтинг:</label>
+                  <select id="review-rating">
+                    <option value="5">5 ★★★★★</option>
+                    <option value="4">4 ★★★★☆</option>
+                    <option value="3">3 ★★★☆☆</option>
+                    <option value="2">2 ★★☆☆☆</option>
+                    <option value="1">1 ★☆☆☆☆</option>
+                  </select>
+                </div>
+                <button class="btn btn--primary" type="submit">Надіслати відгук</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="reviews-list" class="reviews-list"></div>
+        </main>
+      </div>
+    </section>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -19,8 +19,16 @@
           <a class="topbar__link" href="menu.html">Меню</a>
           <a class="topbar__link" href="drinks.html">Напої</a>
         </nav>
-        <div class="topbar__link">
-          <a href="login.html" class="topbar__link">Вхід</a>
+        
+        <div class="topbar__profile">
+          <!-- Кнопка входу для неавторизованих -->
+          <a id="auth-trigger-btn" class="topbar__link topbar__link--primary" href="login.html">Вхід</a>
+          
+          <!-- Профіль для авторизованих -->
+          <span id="user-info" style="display: none;">
+            <a id="user-link" class="topbar__profile-link" href="profile.html"></a>
+            <a id="logout-link" class="topbar__link" href="#">Вийти</a>
+          </span>
         </div>
       </header>
 
@@ -39,17 +47,6 @@
         </div>
       </div>
     </section>
-  </div>
-
-  
-      <!-- Toggle Forms -->
-      <div class="modal__footer">
-        <p id="toggle-form-text">
-          Немає облікового запису?
-          <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>
-        </p>
-      </div>
-    </div>
   </div>
 
   <script src="script.js"></script>

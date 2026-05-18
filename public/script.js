@@ -1,267 +1,302 @@
 // =====================================================
-// API CONFIGURATION
+// CENTRALIZED API CONFIGURATION
 // =====================================================
+
 const API_BASE = 'http://localhost:5000/api';
+
+/**
+ * Централізована функція для всіх API запитів
+ * ЗАВЖДИ включає credentials: 'include' для httpOnly cookies
+ */
+async function apiCall(endpoint, options = {}) {
+  const url = `${API_BASE}${endpoint}`;
+  
+  const config = {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers
+    },
+    credentials: 'include' // 🔑 ЗАВЖДИ включаємо cookies!
+  };
+
+  try {
+    const response = await fetch(url, config);
+    const data = await response.json();
+
+    // Якщо токен истік (401), редиректимо на login
+    if (response.status === 401 && !endpoint.includes('/auth/')) {
+      console.warn('🔴 Token expired, redirecting to login');
+      redirectTo('login.html');
+      return null;
+    }
+
+    return {
+      ok: response.ok,
+      status: response.status,
+      data: data
+    };
+  } catch (error) {
+    console.error('API Error:', error);
+    return {
+      ok: false,
+      status: 0,
+      data: { error: `Помилка мережі: ${error.message}` }
+    };
+  }
+}
 
 // =====================================================
 // UTILITY FUNCTIONS
 // =====================================================
 
-function getPageName() {
-  return window.location.pathname.split('/').pop().toLowerCase();
-}
-
 function redirectTo(path) {
   window.location.href = path;
 }
 
+function getPageName() {
+  return window.location.pathname.split('/').pop().toLowerCase() || 'index.html';
+}
+
+function showError(elementId, message) {
+  const el = document.getElementById(elementId);
+  if (el) {
+    el.textContent = message;
+    el.style.display = 'block';
+  }
+}
+
+function hideError(elementId) {
+  const el = document.getElementById(elementId);
+  if (el) {
+    el.style.display = 'none';
+    el.textContent = '';
+  }
+}
+
 // =====================================================
-// AUTH STATE MANAGEMENT
+// AUTHENTICATION FUNCTIONS
 // =====================================================
 
+/**
+ * Отримати поточного користувача
+ */
 async function getCurrentUser() {
-  try {
-    const response = await fetch(`${API_BASE}/auth/me`, {
-      credentials: 'include' // Include cookies
-    });
-    if (!response.ok) return null;
-    return await response.json();
-  } catch (err) {
-    console.error('Error fetching current user:', err);
-    return null;
-  }
+  const result = await apiCall('/auth/me');
+  return result?.ok ? result.data : null;
 }
 
+/**
+ * Увійти до системи
+ */
 async function loginUser(email, password) {
-  try {
-    const response = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ email, password })
-    });
+  const result = await apiCall('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password })
+  });
 
-    const data = await response.json();
-    if (!response.ok) {
-      return { success: false, error: data.error || 'Помилка входу' };
-    }
-    return { success: true, user: data.user };
-  } catch (err) {
-    return { success: false, error: 'Помилка мережі: ' + err.message };
-  }
+  return result;
 }
 
+/**
+ * Зареєструватися
+ */
 async function registerUser(name, email, phone, password) {
-  try {
-    const response = await fetch(`${API_BASE}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, phone, password })
-    });
+  const result = await apiCall('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name, email, phone, password })
+  });
 
-    const data = await response.json();
-    if (!response.ok) {
-      return { success: false, error: data.error || 'Помилка реєстрації' };
-    }
-    return { success: true, message: data.message };
-  } catch (err) {
-    return { success: false, error: 'Помилка мережи: ' + err.message };
-  }
+  return result;
 }
 
+/**
+ * Вийти з системи
+ */
 async function logoutUser() {
-  try {
-    await fetch(`${API_BASE}/auth/logout`, {
-      method: 'POST',
-      credentials: 'include'
-    });
-  } catch (err) {
-    console.error('Logout error:', err);
-  }
+  await apiCall('/auth/logout', {
+    method: 'POST'
+  });
+  redirectTo('index.html');
 }
 
 // =====================================================
-// MODAL MANAGEMENT
+// AUTH STATUS CHECK
 // =====================================================
 
-function initAuthModal() {
-  const modal = document.getElementById('auth-modal');
-  const triggerBtn = document.getElementById('auth-trigger-btn');
-  const closeBtn = document.querySelector('.modal__close');
-  const overlay = document.querySelector('.modal__overlay');
-  const loginForm = document.getElementById('login-form');
-  const registerForm = document.getElementById('register-form');
-  const toggleFormText = document.getElementById('toggle-form-text');
-  const modalTitle = document.getElementById('modal-title');
-
-  if (!modal) return;
-
-  // Open modal
-  triggerBtn.addEventListener('click', () => {
-    modal.classList.remove('modal--hidden');
-    loginForm.style.display = 'block';
-    registerForm.style.display = 'none';
-    toggleFormText.innerHTML = 'Немає облікового запису? <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>';
-    modalTitle.textContent = 'Вхід у систему';
-    reattachToggleListener();
-  });
-
-  // Close modal
-  const closeModal = () => {
-    modal.classList.add('modal--hidden');
-    document.getElementById('login-error').textContent = '';
-    document.getElementById('register-error').textContent = '';
-  };
-
-  closeBtn.addEventListener('click', closeModal);
-  overlay.addEventListener('click', closeModal);
-
-  // Toggle between login and register
-  function reattachToggleListener() {
-    const newToggleBtn = document.getElementById('toggle-form-btn');
-    if (newToggleBtn) {
-      newToggleBtn.addEventListener('click', toggleForm);
-    }
-  }
-
-  function toggleForm() {
-    if (loginForm.style.display === 'block') {
-      // Switch to register
-      loginForm.style.display = 'none';
-      registerForm.style.display = 'block';
-      toggleFormText.innerHTML = 'Вже маєте обліковий запис? <button type="button" id="toggle-form-btn" class="btn btn--link">Увійти</button>';
-      modalTitle.textContent = 'Реєстрація';
-      reattachToggleListener();
-    } else {
-      // Switch to login
-      loginForm.style.display = 'block';
-      registerForm.style.display = 'none';
-      toggleFormText.innerHTML = 'Немає облікового запису? <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>';
-      modalTitle.textContent = 'Вхід у систему';
-      reattachToggleListener();
-    }
-  }
-
-  // Handle login form submission
-  loginForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const email = loginForm.querySelector('input[name="email"]').value.trim();
-    const password = loginForm.querySelector('input[name="password"]').value;
-    const errorEl = document.getElementById('login-error');
-
-    errorEl.textContent = 'Завантаження...';
-
-    const result = await loginUser(email, password);
-    if (result.success) {
-      errorEl.textContent = '';
-      closeModal();
-      loginForm.reset();
-      updateUserUI();
-      // Reload page to reflect auth state
-      setTimeout(() => window.location.reload(), 300);
-    } else {
-      errorEl.textContent = result.error;
-    }
-  });
-
-  // Handle register form submission
-  registerForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = registerForm.querySelector('input[name="name"]').value.trim();
-    const email = registerForm.querySelector('input[name="email"]').value.trim();
-    const phone = registerForm.querySelector('input[name="phone"]').value.trim();
-    const password = registerForm.querySelector('input[name="password"]').value;
-    const errorEl = document.getElementById('register-error');
-
-    // Validate email
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      errorEl.textContent = 'Невалідна email адреса';
-      return;
-    }
-
-    // Validate password
-    if (password.length < 8) {
-      errorEl.textContent = 'Пароль повинен мати мінімум 8 символів';
-      return;
-    }
-    if (!/[A-Z]/.test(password)) {
-      errorEl.textContent = 'Пароль повинен містити принаймні одну велику літеру';
-      return;
-    }
-    if (!/[0-9]/.test(password)) {
-      errorEl.textContent = 'Пароль повинен містити принаймні одну цифру';
-      return;
-    }
-
-    errorEl.textContent = 'Завантаження...';
-
-    const result = await registerUser(name, email, phone, password);
-    if (result.success) {
-      errorEl.textContent = '';
-      registerForm.reset();
-      // Switch to login form
-      registerForm.style.display = 'none';
-      loginForm.style.display = 'block';
-      toggleFormText.innerHTML = 'Немає облікового запису? <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>';
-      modalTitle.textContent = 'Вхід у систему';
-      document.getElementById('login-error').textContent = '✅ Реєстрація успішна! Тепер увійдіть.';
-      reattachToggleListener();
-    } else {
-      errorEl.textContent = result.error;
-    }
-  });
-}
-
-// =====================================================
-// UI UPDATES
-// =====================================================
-
-async function updateUserUI() {
+/**
+ * Перевірити статус авторизації при завантаженні
+ * Оновлює header залежно від того, хто зайшов
+ */
+async function checkAuthStatus() {
   const user = await getCurrentUser();
-  const authTrigger = document.getElementById('auth-trigger-btn'); // У тебе його тепер немає в index.html
+  updateHeader(user);
+  return user;
+}
+
+/**
+ * Динамічно замінити header на інших сторінках
+ */
+function replacePageHeader(user) {
+  const existingHeader = document.querySelector('header.topbar');
+  if (!existingHeader) return;
+
+  const profileHTML = user 
+    ? `<span id="user-info"><a id="user-link" class="topbar__profile-link" href="profile.html">${user.name || user.email}</a><a id="logout-link" class="topbar__link" href="#">Вийти</a></span>`
+    : `<a id="auth-trigger-btn" class="topbar__link topbar__link--primary" href="login.html">Вхід</a>`;
+
+  existingHeader.querySelector('.topbar__profile').innerHTML = profileHTML;
+
+  if (user && document.getElementById('logout-link')) {
+    document.getElementById('logout-link').addEventListener('click', (e) => {
+      e.preventDefault();
+      logoutUser();
+    });
+  }
+}
+
+/**
+ * Оновити header залежно від статусу авторизації
+ */
+function updateHeader(user) {
+  const authBtn = document.getElementById('auth-trigger-btn');
   const userInfo = document.getElementById('user-info');
+  const userName = document.getElementById('user-name');
   const userLink = document.getElementById('user-link');
   const logoutLink = document.getElementById('logout-link');
-  const userName = document.getElementById('user-name');
 
   if (user) {
-    // Якщо користувач увійшов
-    if (authTrigger) authTrigger.style.display = 'none'; // Додана перевірка if
+    // Користувач залогінений
+    if (authBtn) authBtn.style.display = 'none';
     if (userInfo) userInfo.style.display = 'flex';
-    if (userLink) userLink.textContent = user.name || user.email;
     if (userName) userName.textContent = user.name || user.email;
-
-    if (logoutLink) {
-      logoutLink.addEventListener('click', async (e) => {
+    if (userLink) userLink.textContent = user.name || user.email;
+    
+    if (logoutLink && !logoutLink.hasLogoutListener) {
+      logoutLink.addEventListener('click', (e) => {
         e.preventDefault();
-        await logoutUser();
-        redirectTo('index.html');
+        logoutUser();
       });
+      logoutLink.hasLogoutListener = true;
     }
   } else {
-    // Якщо не увійшов
-    if (authTrigger) authTrigger.style.display = 'block'; // Додана перевірка if
+    // Користувач не залогінений
+    if (authBtn) authBtn.style.display = 'block';
     if (userInfo) userInfo.style.display = 'none';
     if (userName) userName.textContent = 'гостю';
   }
+  
+  // Також замінюємо header на інших сторінках
+  replacePageHeader(user);
+}
+
+// =====================================================
+// FORM HANDLERS - LOGIN
+// =====================================================
+
+function setupLoginForm() {
+  const form = document.getElementById('login-form');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    const errorEl = document.getElementById('login-error');
+
+    // Валідація
+    if (!email || !password) {
+      showError('login-error', '❌ Будь ласка, заповніть все поля');
+      return;
+    }
+
+    // Показуємо завантаження
+    showError('login-error', '⏳ Завантаження...');
+
+    const result = await loginUser(email, password);
+
+    if (result.ok) {
+      hideError('login-error');
+      // Редирект на головну
+      setTimeout(() => redirectTo('index.html'), 500);
+    } else {
+      const errorMsg = result.data.error || 'Помилка при вході';
+      showError('login-error', `❌ ${errorMsg}`);
+    }
+  });
+}
+
+// =====================================================
+// FORM HANDLERS - REGISTER
+// =====================================================
+
+function setupRegisterForm() {
+  const form = document.getElementById('register-form');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const name = document.getElementById('register-name').value.trim();
+    const email = document.getElementById('register-email').value.trim();
+    const phone = document.getElementById('register-phone').value.trim();
+    const password = document.getElementById('register-password').value;
+    const errorEl = document.getElementById('register-error');
+
+    // Валідація полів
+    if (!name || !email || !phone || !password) {
+      showError('register-error', '❌ Будь ласка, заповніть все поля');
+      return;
+    }
+
+    // Валідація email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      showError('register-error', '❌ Невалідна email адреса');
+      return;
+    }
+
+    // Валідація пароля
+    if (password.length < 8) {
+      showError('register-error', '❌ Пароль повинен мати мінімум 8 символів');
+      return;
+    }
+    if (!/[A-Z]/.test(password)) {
+      showError('register-error', '❌ Пароль повинен містити велику літеру');
+      return;
+    }
+    if (!/[0-9]/.test(password)) {
+      showError('register-error', '❌ Пароль повинен містити цифру');
+      return;
+    }
+
+    // Показуємо завантаження
+    showError('register-error', '⏳ Реєстрація...');
+
+    const result = await registerUser(name, email, phone, password);
+
+    if (result.ok) {
+      hideError('register-error');
+      // Редирект на сторінку входу з повідомленням
+      showError('register-error', '✅ Реєстрація успішна! Перенаправляємо...');
+      setTimeout(() => redirectTo('login.html'), 1500);
+    } else {
+      const errorMsg = result.data.error || 'Помилка при реєстрації';
+      showError('register-error', `❌ ${errorMsg}`);
+    }
+  });
 }
 
 // =====================================================
 // INITIALIZATION
 // =====================================================
 
-async function init() {
-  initAuthModal();
-  updateUserUI();
-}
+document.addEventListener('DOMContentLoaded', async () => {
+  // Перевіряємо авторизацію на кожній сторінці
+  await checkAuthStatus();
 
-// Run on page load
-document.addEventListener('DOMContentLoaded', init);
-
-// Also run on page visibility change (handles token refresh)
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    updateUserUI();
-  }
+  // Налаштовуємо форми, якщо вони існують
+  setupLoginForm();
+  setupRegisterForm();
 });

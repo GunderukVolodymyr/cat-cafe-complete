@@ -219,29 +219,30 @@ function initAuthModal() {
 
 async function updateUserUI() {
   const user = await getCurrentUser();
-  const authTrigger = document.getElementById('auth-trigger-btn');
+  const authTrigger = document.getElementById('auth-trigger-btn'); // У тебе його тепер немає в index.html
   const userInfo = document.getElementById('user-info');
   const userLink = document.getElementById('user-link');
   const logoutLink = document.getElementById('logout-link');
   const userName = document.getElementById('user-name');
 
   if (user) {
-    // User is logged in
-    authTrigger.style.display = 'none';
-    userInfo.style.display = 'flex';
-    userLink.textContent = user.name || user.email;
+    // Якщо користувач увійшов
+    if (authTrigger) authTrigger.style.display = 'none'; // Додана перевірка if
+    if (userInfo) userInfo.style.display = 'flex';
+    if (userLink) userLink.textContent = user.name || user.email;
     if (userName) userName.textContent = user.name || user.email;
 
-    logoutLink.addEventListener('click', async (e) => {
-      e.preventDefault();
-      await logoutUser();
-      redirectTo('home.html');
-      setTimeout(() => window.location.reload(), 300);
-    });
+    if (logoutLink) {
+      logoutLink.addEventListener('click', async (e) => {
+        e.preventDefault();
+        await logoutUser();
+        redirectTo('index.html');
+      });
+    }
   } else {
-    // User is not logged in
-    authTrigger.style.display = 'block';
-    userInfo.style.display = 'none';
+    // Якщо не увійшов
+    if (authTrigger) authTrigger.style.display = 'block'; // Додана перевірка if
+    if (userInfo) userInfo.style.display = 'none';
     if (userName) userName.textContent = 'гостю';
   }
 }

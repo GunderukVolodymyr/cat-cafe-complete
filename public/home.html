@@ -20,8 +20,11 @@
           <a class="topbar__link" href="drinks.html">Напої</a>
         </nav>
         <div class="topbar__profile">
-          <a id="user-link" class="topbar__profile-link" href="profile.html">Профіль</a>
-          <a class="topbar__link logout-link" href="#">Вийти</a>
+          <button id="auth-trigger-btn" class="topbar__link topbar__link--primary">Вхід</button>
+          <span id="user-info" style="display: none;">
+            <a id="user-link" class="topbar__profile-link" href="profile.html"></a>
+            <a id="logout-link" class="topbar__link" href="#">Вийти</a>
+          </span>
         </div>
       </header>
 
@@ -41,6 +44,62 @@
       </div>
     </section>
   </div>
+
+  <!-- ===== AUTH MODAL ===== -->
+  <div id="auth-modal" class="modal modal--hidden">
+    <div class="modal__overlay"></div>
+    <div class="modal__content">
+      <div class="modal__header">
+        <h2 id="modal-title">Вхід у систему</h2>
+        <button class="modal__close" aria-label="Закрити">✕</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form">
+        <div class="form__label">
+          <span>Email</span>
+          <input type="email" name="email" placeholder="ваш@email.com" required />
+        </div>
+        <div class="form__label">
+          <span>Пароль</span>
+          <input type="password" name="password" placeholder="Мінімум 8 символів" required />
+        </div>
+        <div id="login-error" class="form__error"></div>
+        <button type="submit" class="btn btn--primary">Увійти</button>
+      </form>
+
+      <!-- Register Form (hidden by default) -->
+      <form id="register-form" class="auth-form" style="display: none;">
+        <div class="form__label">
+          <span>Ім'я</span>
+          <input type="text" name="name" placeholder="Ваше ім'я" required />
+        </div>
+        <div class="form__label">
+          <span>Email</span>
+          <input type="email" name="email" placeholder="ваш@email.com" required />
+        </div>
+        <div class="form__label">
+          <span>Телефон (опціонально)</span>
+          <input type="tel" name="phone" placeholder="+380..." />
+        </div>
+        <div class="form__label">
+          <span>Пароль</span>
+          <input type="password" name="password" placeholder="Мінімум 8 символів, літера, цифра" required />
+        </div>
+        <div id="register-error" class="form__error"></div>
+        <button type="submit" class="btn btn--primary">Зареєструватися</button>
+      </form>
+
+      <!-- Toggle Forms -->
+      <div class="modal__footer">
+        <p id="toggle-form-text">
+          Немає облікового запису?
+          <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>
+        </p>
+      </div>
+    </div>
+  </div>
+
   <script src="script.js"></script>
 </body>
 </html>

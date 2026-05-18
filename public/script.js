@@ -1,304 +1,266 @@
-const STORAGE_KEY_USERS = 'catCafeUsers';
-const STORAGE_KEY_CURRENT = 'catCafeCurrentUser';
-const STORAGE_KEY_REVIEWS = 'catCafeReviews';
+// =====================================================
+// API CONFIGURATION
+// =====================================================
+const API_BASE = 'http://localhost:5000/api';
 
-function loadUsers() {
-  const raw = localStorage.getItem(STORAGE_KEY_USERS);
-  return raw ? JSON.parse(raw) : [];
-}
-
-function saveUsers(users) {
-  localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(users));
-}
-
-function loadReviews() {
-  const raw = localStorage.getItem(STORAGE_KEY_REVIEWS);
-  return raw ? JSON.parse(raw) : [];
-}
-
-function saveReviews(reviews) {
-  localStorage.setItem(STORAGE_KEY_REVIEWS, JSON.stringify(reviews));
-}
-
-function getCurrentUserEmail() {
-  return sessionStorage.getItem(STORAGE_KEY_CURRENT);
-}
-
-function setCurrentUserEmail(email) {
-  sessionStorage.setItem(STORAGE_KEY_CURRENT, email);
-}
-
-function clearCurrentUser() {
-  sessionStorage.removeItem(STORAGE_KEY_CURRENT);
-}
+// =====================================================
+// UTILITY FUNCTIONS
+// =====================================================
 
 function getPageName() {
   return window.location.pathname.split('/').pop().toLowerCase();
-}
-
-function showAlert(message) {
-  window.alert(message);
-}
-
-function findUserByEmail(email) {
-  const users = loadUsers();
-  return users.find((user) => user.email.toLowerCase() === email.toLowerCase());
 }
 
 function redirectTo(path) {
   window.location.href = path;
 }
 
-function initSampleReviews() {
-  const reviews = loadReviews();
-  if (reviews.length > 0) return;
-  const sampleReviews = [
-    {
-      name: 'Ірина',
-      text: 'Чудовий заклад! Коти милі, а атмосфера дуже тепла.',
-      rating: 5,
-      date: '18.10.2024'
-    },
-    {
-      name: 'Андрій',
-      text: 'Смачно, але місць іноді замало. В цілому класне місце.',
-      rating: 4,
-      date: '16.10.2024'
-    },
-    {
-      name: 'Олена',
-      text: 'Мені сподобалось, але можна зробити більше десертів.',
-      rating: 3,
-      date: '14.10.2024'
-    }
-  ];
-  saveReviews(sampleReviews);
-}
+// =====================================================
+// AUTH STATE MANAGEMENT
+// =====================================================
 
-function renderUserLink(user) {
-  const userLink = document.getElementById('user-link');
-  if (!userLink) return;
-  if (user) {
-    userLink.textContent = user.name || user.email;
-    userLink.href = 'profile.html';
-  } else {
-    userLink.textContent = 'Профіль';
-    userLink.href = 'profile.html';
+async function getCurrentUser() {
+  try {
+    const response = await fetch(`${API_BASE}/auth/me`, {
+      credentials: 'include' // Include cookies
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (err) {
+    console.error('Error fetching current user:', err);
+    return null;
   }
 }
 
-function initLoginPage() {
+async function loginUser(email, password) {
+  try {
+    const response = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ email, password })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Помилка входу' };
+    }
+    return { success: true, user: data.user };
+  } catch (err) {
+    return { success: false, error: 'Помилка мережі: ' + err.message };
+  }
+}
+
+async function registerUser(name, email, phone, password) {
+  try {
+    const response = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, phone, password })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Помилка реєстрації' };
+    }
+    return { success: true, message: data.message };
+  } catch (err) {
+    return { success: false, error: 'Помилка мережи: ' + err.message };
+  }
+}
+
+async function logoutUser() {
+  try {
+    await fetch(`${API_BASE}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include'
+    });
+  } catch (err) {
+    console.error('Logout error:', err);
+  }
+}
+
+// =====================================================
+// MODAL MANAGEMENT
+// =====================================================
+
+function initAuthModal() {
+  const modal = document.getElementById('auth-modal');
+  const triggerBtn = document.getElementById('auth-trigger-btn');
+  const closeBtn = document.querySelector('.modal__close');
+  const overlay = document.querySelector('.modal__overlay');
   const loginForm = document.getElementById('login-form');
-  if (!loginForm) return;
-
-  if (getCurrentUserEmail()) {
-    redirectTo('home.html');
-    return;
-  }
-
-  loginForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-
-    const email = document.getElementById('login-email').value.trim();
-    const password = document.getElementById('login-password').value;
-    const user = findUserByEmail(email);
-
-    if (!user) {
-      showAlert('Користувача з такою поштою не знайдено.');
-      return;
-    }
-
-    if (user.password !== password) {
-      showAlert('Пароль неправильний. Спробуйте ще раз.');
-      return;
-    }
-
-    setCurrentUserEmail(user.email);
-    redirectTo('home.html');
-  });
-}
-
-function initRegisterPage() {
   const registerForm = document.getElementById('register-form');
-  if (!registerForm) return;
+  const toggleFormText = document.getElementById('toggle-form-text');
+  const modalTitle = document.getElementById('modal-title');
 
-  if (getCurrentUserEmail()) {
-    redirectTo('home.html');
-    return;
+  if (!modal) return;
+
+  // Open modal
+  triggerBtn.addEventListener('click', () => {
+    modal.classList.remove('modal--hidden');
+    loginForm.style.display = 'block';
+    registerForm.style.display = 'none';
+    toggleFormText.innerHTML = 'Немає облікового запису? <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>';
+    modalTitle.textContent = 'Вхід у систему';
+    reattachToggleListener();
+  });
+
+  // Close modal
+  const closeModal = () => {
+    modal.classList.add('modal--hidden');
+    document.getElementById('login-error').textContent = '';
+    document.getElementById('register-error').textContent = '';
+  };
+
+  closeBtn.addEventListener('click', closeModal);
+  overlay.addEventListener('click', closeModal);
+
+  // Toggle between login and register
+  function reattachToggleListener() {
+    const newToggleBtn = document.getElementById('toggle-form-btn');
+    if (newToggleBtn) {
+      newToggleBtn.addEventListener('click', toggleForm);
+    }
   }
 
-  registerForm.addEventListener('submit', (event) => {
-    event.preventDefault();
+  function toggleForm() {
+    if (loginForm.style.display === 'block') {
+      // Switch to register
+      loginForm.style.display = 'none';
+      registerForm.style.display = 'block';
+      toggleFormText.innerHTML = 'Вже маєте обліковий запис? <button type="button" id="toggle-form-btn" class="btn btn--link">Увійти</button>';
+      modalTitle.textContent = 'Реєстрація';
+      reattachToggleListener();
+    } else {
+      // Switch to login
+      loginForm.style.display = 'block';
+      registerForm.style.display = 'none';
+      toggleFormText.innerHTML = 'Немає облікового запису? <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>';
+      modalTitle.textContent = 'Вхід у систему';
+      reattachToggleListener();
+    }
+  }
 
-    const name = document.getElementById('register-name').value.trim();
-    const email = document.getElementById('register-email').value.trim();
-    const phone = document.getElementById('register-phone').value.trim();
-    const password = document.getElementById('register-password').value;
+  // Handle login form submission
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = loginForm.querySelector('input[name="email"]').value.trim();
+    const password = loginForm.querySelector('input[name="password"]').value;
+    const errorEl = document.getElementById('login-error');
 
-    if (!name || !email || !phone || !password) {
-      showAlert('Будь ласка, заповніть всі поля.');
+    errorEl.textContent = 'Завантаження...';
+
+    const result = await loginUser(email, password);
+    if (result.success) {
+      errorEl.textContent = '';
+      closeModal();
+      loginForm.reset();
+      updateUserUI();
+      // Reload page to reflect auth state
+      setTimeout(() => window.location.reload(), 300);
+    } else {
+      errorEl.textContent = result.error;
+    }
+  });
+
+  // Handle register form submission
+  registerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = registerForm.querySelector('input[name="name"]').value.trim();
+    const email = registerForm.querySelector('input[name="email"]').value.trim();
+    const phone = registerForm.querySelector('input[name="phone"]').value.trim();
+    const password = registerForm.querySelector('input[name="password"]').value;
+    const errorEl = document.getElementById('register-error');
+
+    // Validate email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      errorEl.textContent = 'Невалідна email адреса';
       return;
     }
 
-    const users = loadUsers();
-    const existing = users.find((user) => user.email.toLowerCase() === email.toLowerCase());
-    if (existing) {
-      showAlert('Користувач з такою поштою вже існує. Використайте іншу пошту.');
+    // Validate password
+    if (password.length < 8) {
+      errorEl.textContent = 'Пароль повинен мати мінімум 8 символів';
+      return;
+    }
+    if (!/[A-Z]/.test(password)) {
+      errorEl.textContent = 'Пароль повинен містити принаймні одну велику літеру';
+      return;
+    }
+    if (!/[0-9]/.test(password)) {
+      errorEl.textContent = 'Пароль повинен містити принаймні одну цифру';
       return;
     }
 
-    users.push({ name, email, phone, password });
-    saveUsers(users);
-    showAlert('Реєстрація пройшла успішно. Тепер увійдіть.');
-    redirectTo('index.html');
+    errorEl.textContent = 'Завантаження...';
+
+    const result = await registerUser(name, email, phone, password);
+    if (result.success) {
+      errorEl.textContent = '';
+      registerForm.reset();
+      // Switch to login form
+      registerForm.style.display = 'none';
+      loginForm.style.display = 'block';
+      toggleFormText.innerHTML = 'Немає облікового запису? <button type="button" id="toggle-form-btn" class="btn btn--link">Зареєструватися</button>';
+      modalTitle.textContent = 'Вхід у систему';
+      document.getElementById('login-error').textContent = '✅ Реєстрація успішна! Тепер увійдіть.';
+      reattachToggleListener();
+    } else {
+      errorEl.textContent = result.error;
+    }
   });
 }
 
-function initGlobalUser() {
-  const currentUserEmail = getCurrentUserEmail();
-  const user = currentUserEmail ? findUserByEmail(currentUserEmail) : null;
-  renderUserLink(user);
+// =====================================================
+// UI UPDATES
+// =====================================================
 
-  const userNameHeader = document.getElementById('user-name');
-  if (userNameHeader && user) {
-    userNameHeader.textContent = user.name;
-  }
-}
+async function updateUserUI() {
+  const user = await getCurrentUser();
+  const authTrigger = document.getElementById('auth-trigger-btn');
+  const userInfo = document.getElementById('user-info');
+  const userLink = document.getElementById('user-link');
+  const logoutLink = document.getElementById('logout-link');
+  const userName = document.getElementById('user-name');
 
-function initProtectedPage() {
-  const page = getPageName();
-  const protectedPages = ['home.html', 'about.html', 'events.html', 'reviews.html', 'cats.html', 'menu.html', 'profile.html'];
-  if (!protectedPages.includes(page)) return;
+  if (user) {
+    // User is logged in
+    authTrigger.style.display = 'none';
+    userInfo.style.display = 'flex';
+    userLink.textContent = user.name || user.email;
+    if (userName) userName.textContent = user.name || user.email;
 
-  if (!getCurrentUserEmail()) {
-    redirectTo('index.html');
-    return;
-  }
-}
-
-function renderReviews() {
-  const reviewsList = document.getElementById('reviews-list');
-  if (!reviewsList) return;
-
-  const reviews = loadReviews();
-  if (reviews.length === 0) {
-    reviewsList.innerHTML = '<p class="reviews-empty">Немає відгуків. Станьте першим!</p>';
-    return;
-  }
-
-  reviewsList.innerHTML = reviews
-    .map((review) => {
-      const stars = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
-      return `
-        <div class="review-item">
-          <div class="review-item__header">
-            <span class="review-item__name">${review.name}</span>
-            <span class="review-item__rating">${stars}</span>
-          </div>
-          <p class="review-item__text">${review.text}</p>
-          <div class="review-item__date">${review.date}</div>
-        </div>
-      `;
-    })
-    .join('');
-}
-
-function initReviewsPage() {
-  const reviewsSection = document.querySelector('.reviews-screen');
-  if (!reviewsSection) return;
-
-  initSampleReviews();
-  renderReviews();
-
-  const reviewForm = document.getElementById('review-form');
-  const reviewUserName = document.getElementById('review-user-name');
-  const reviewDate = document.getElementById('review-date');
-  const currentUserEmail = getCurrentUserEmail();
-  const currentUser = currentUserEmail ? findUserByEmail(currentUserEmail) : null;
-
-  if (reviewUserName && currentUser) {
-    reviewUserName.textContent = currentUser.name;
-  }
-  if (reviewDate) {
-    const today = new Date();
-    const dateString = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
-    reviewDate.textContent = `Дата: ${dateString}`;
-  }
-
-  if (!reviewForm) return;
-
-  reviewForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-
-    if (!currentUser) {
-      showAlert('Будь ласка, увійдіть, щоб залишити відгук.');
-      redirectTo('index.html');
-      return;
-    }
-
-    const text = document.getElementById('review-text').value.trim();
-    const rating = Number(document.getElementById('review-rating').value);
-
-    if (!text) {
-      showAlert('Напишіть, будь ласка, текст відгуку.');
-      return;
-    }
-
-    const reviews = loadReviews();
-    const today = new Date();
-    const dateString = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
-
-    reviews.unshift({
-      name: currentUser.name,
-      text,
-      rating,
-      date: dateString
+    logoutLink.addEventListener('click', async (e) => {
+      e.preventDefault();
+      await logoutUser();
+      redirectTo('home.html');
+      setTimeout(() => window.location.reload(), 300);
     });
-
-    saveReviews(reviews);
-    renderReviews();
-    reviewForm.reset();
-    showAlert('Ваш відгук додано. Дякуємо!');
-  });
-}
-
-function initProfilePage() {
-  const profileSection = document.querySelector('.profile-screen');
-  if (!profileSection) return;
-
-  const currentUserEmail = getCurrentUserEmail();
-  const user = currentUserEmail ? findUserByEmail(currentUserEmail) : null;
-  if (!user) {
-    redirectTo('index.html');
-    return;
+  } else {
+    // User is not logged in
+    authTrigger.style.display = 'block';
+    userInfo.style.display = 'none';
+    if (userName) userName.textContent = 'гостю';
   }
-
-  const nameElement = document.getElementById('profile-name');
-  const phoneElement = document.getElementById('profile-phone');
-  const emailElement = document.getElementById('profile-email');
-  const passwordElement = document.getElementById('profile-password');
-
-  if (nameElement) nameElement.textContent = user.name;
-  if (phoneElement) phoneElement.textContent = user.phone;
-  if (emailElement) emailElement.textContent = user.email;
-  if (passwordElement) passwordElement.textContent = '*'.repeat(user.password.length);
 }
 
-function initLogoutLinks() {
-  const logoutLinks = document.querySelectorAll('.logout-link');
-  logoutLinks.forEach((link) => {
-    link.addEventListener('click', (event) => {
-      event.preventDefault();
-      clearCurrentUser();
-      redirectTo('index.html');
-    });
-  });
+// =====================================================
+// INITIALIZATION
+// =====================================================
+
+async function init() {
+  initAuthModal();
+  updateUserUI();
 }
 
-initLoginPage();
-initRegisterPage();
-initProtectedPage();
-initGlobalUser();
-initReviewsPage();
-initProfilePage();
-initLogoutLinks();
+// Run on page load
+document.addEventListener('DOMContentLoaded', init);
+
+// Also run on page visibility change (handles token refresh)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    updateUserUI();
+  }
+});

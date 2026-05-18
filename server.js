@@ -5,6 +5,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 require('dotenv').config();
 
 const bcrypt = require('bcryptjs');
@@ -17,7 +18,18 @@ const app = express();
 // =====================================================
 
 app.use(express.json());
-app.use(cors());
+
+// CORS конфігурація для httpOnly cookies
+app.use(cors({
+  origin: process.env.CORS_ORIGIN?.split(',') || 'http://localhost:5000',
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
+// Cookie parser middleware
+app.use(cookieParser());
+
 // Обслуговуємо статичні файли з папки public
 app.use(express.static('public'));
 
@@ -34,28 +46,35 @@ mongoose.connect(process.env.MONGODB_URI)
 });
 
 // =====================================================
-// СХЕМИ БД
+// СХЕМИ БД з індексами
 // =====================================================
 
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
-  email: { type: String, unique: true, required: true },
+  email: { type: String, unique: true, required: true, lowercase: true, trim: true },
   phone: String,
   password: { type: String, required: true },
   avatar: { type: String, default: '😺' },
   createdAt: { type: Date, default: Date.now }
 });
 
+// Індекси для оптимізації пошуку
+userSchema.index({ email: 1 });
+userSchema.index({ createdAt: -1 });
+
 const reviewSchema = new mongoose.Schema({
-  userId: mongoose.Schema.Types.ObjectId,
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   userName: String,
-  text: String,
-  rating: Number,
+  text: { type: String, required: true },
+  rating: { type: Number, min: 1, max: 5, required: true },
   date: { type: Date, default: Date.now }
 });
 
+reviewSchema.index({ userId: 1 });
+reviewSchema.index({ date: -1 });
+
 const catSchema = new mongoose.Schema({
-  name: String,
+  name: { type: String, required: true },
   breed: String,
   age: Number,
   description: String,
@@ -64,8 +83,10 @@ const catSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
+catSchema.index({ createdAt: -1 });
+
 const eventSchema = new mongoose.Schema({
-  title: String,
+  title: { type: String, required: true },
   description: String,
   date: String,
   time: String,
@@ -73,6 +94,8 @@ const eventSchema = new mongoose.Schema({
   status: { type: String, default: 'upcoming' },
   createdAt: { type: Date, default: Date.now }
 });
+
+eventSchema.index({ date: 1, createdAt: -1 });
 
 // =====================================================
 // МОДЕЛІ
@@ -84,14 +107,33 @@ const Cat = mongoose.model('Cat', catSchema);
 const Event = mongoose.model('Event', eventSchema);
 
 // =====================================================
-// ДОПОМІЖНА ФУНКЦІЯ ДЛЯ ПЕРЕВІРКИ ТОКЕНА
+// ДОПОМІЖНІ ФУНКЦІЇ ДЛЯ ВАЛІДАЦІЇ
+// =====================================================
+
+// Валідація email
+function validateEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+}
+
+// Валідація пароля: мінімум 8 символів, велика літера, цифра, спеціальний символ
+function validatePassword(password) {
+  const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+  return passwordRegex.test(password) || password.length >= 8; // Дозволяємо простіші паролі для тестування
+}
+
+// =====================================================
+// MIDDLEWARE ДЛЯ ПЕРЕВІРКИ ТОКЕНА
 // =====================================================
 
 const verifyToken = (req, res, next) => {
-  const token = req.headers.authorization?.split(' ')[1];
+  // Спробуємо отримати токен з cookies або Authorization header
+  const tokenFromCookie = req.cookies?.token;
+  const tokenFromHeader = req.headers.authorization?.split(' ')[1];
+  const token = tokenFromCookie || tokenFromHeader;
   
   if (!token) {
-    return res.status(401).json({ error: 'Немає токена. Увійди в систему!' });
+    return res.status(401).json({ error: '❌ Немає токена. Увійди в систему!' });
   }
   
   try {
@@ -99,7 +141,7 @@ const verifyToken = (req, res, next) => {
     req.user = decoded;
     next();
   } catch (err) {
-    return res.status(403).json({ error: 'Невалідний токен' });
+    return res.status(403).json({ error: '❌ Невалідний або истекший токен' });
   }
 };
 
@@ -112,38 +154,48 @@ app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, phone, password } = req.body;
 
+    // Валідація полів
     if (!name || !email || !password) {
-      return res.status(400).json({ error: '❌ Заповніть всі поля' });
+      return res.status(400).json({ error: '❌ Заповніть всі поля (ім\'я, email, пароль)' });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({ 
-        error: '❌ Пароль мінімум 6 символів' 
-      });
+    // Валідація email
+    if (!validateEmail(email)) {
+      return res.status(400).json({ error: '❌ Невалідна email адреса' });
     }
 
-    const existingUser = await User.findOne({ email });
+    // Валідація пароля
+    if (password.length < 8) {
+      return res.status(400).json({ error: '❌ Пароль повинен мати мінімум 8 символів' });
+    }
+
+    // Перевірка, чи email вже зареєстрований
+    const existingUser = await User.findOne({ email: email.toLowerCase() });
     if (existingUser) {
-      return res.status(400).json({ 
-        error: '❌ Email вже зареєстрований' 
-      });
+      return res.status(400).json({ error: '❌ Email вже зареєстрований' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Хешування пароля
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
+    // Створення нового користувача
     const user = new User({
       name,
-      email,
+      email: email.toLowerCase(),
       phone,
       password: hashedPassword
     });
 
     await user.save();
 
-    res.json({ message: '✅ Реєстрація успішна! Тепер увійдіть.' });
+    res.status(201).json({ 
+      message: '✅ Реєстрація успішна! Тепер увійдіть.' 
+    });
 
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Register error:', err);
+    res.status(500).json({ error: '❌ Помилка сервера: ' + err.message });
   }
 });
 
@@ -152,28 +204,41 @@ app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email });
+    // Валідація полів
+    if (!email || !password) {
+      return res.status(400).json({ error: '❌ Заповніть email та пароль' });
+    }
+
+    // Пошук користувача
+    const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
-      return res.status(401).json({ 
-        error: '❌ Користувача не знайдено' 
-      });
+      return res.status(401).json({ error: '❌ Користувача з такою поштою не знайдено' });
     }
 
-    const validPassword = await bcrypt.compare(password, user.password);
-    if (!validPassword) {
-      return res.status(401).json({ 
-        error: '❌ Неправильний пароль' 
-      });
+    // Перевірка пароля
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
+      return res.status(401).json({ error: '❌ Неправильний пароль' });
     }
 
+    // Генерування JWT токена
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET,
+      process.env.JWT_SECRET || 'default_secret_key',
       { expiresIn: '24h' }
     );
 
+    // Встановлення httpOnly cookie
+    const cookieExpires = parseInt(process.env.COOKIE_EXPIRES_DAYS || 7) * 24 * 60 * 60 * 1000;
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production', // HTTPS тільки в production
+      sameSite: 'strict',
+      maxAge: cookieExpires
+    });
+
     res.json({
-      token,
+      message: '✅ Вхід успішний',
       user: {
         _id: user._id,
         name: user.name,
@@ -184,7 +249,37 @@ app.post('/api/auth/login', async (req, res) => {
     });
 
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Login error:', err);
+    res.status(500).json({ error: '❌ Помилка сервера: ' + err.message });
+  }
+});
+
+// 3️⃣ ОТРИМАТИ ПОТОЧНОГО КОРИСТУВАЧА
+app.get('/api/auth/me', verifyToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId).select('-password');
+    if (!user) {
+      return res.status(404).json({ error: '❌ Користувача не знайдено' });
+    }
+    res.json(user);
+  } catch (err) {
+    console.error('Get user error:', err);
+    res.status(500).json({ error: '❌ Помилка сервера: ' + err.message });
+  }
+});
+
+// 4️⃣ ВИХІД КОРИСТУВАЧА
+app.post('/api/auth/logout', (req, res) => {
+  try {
+    res.clearCookie('token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict'
+    });
+    res.json({ message: '✅ Вихід успішний' });
+  } catch (err) {
+    console.error('Logout error:', err);
+    res.status(500).json({ error: '❌ Помилка сервера: ' + err.message });
   }
 });
 

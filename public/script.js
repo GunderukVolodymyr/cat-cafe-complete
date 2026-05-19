@@ -289,14 +289,240 @@ function setupRegisterForm() {
 }
 
 // =====================================================
+// DATABASE OPERATIONS - CRUD для PROFILE
+// =====================================================
+
+/**
+ * Завантажити та відобразити профіль користувача
+ */
+async function loadUserProfile() {
+  const user = await getCurrentUser();
+  if (!user) return;
+
+  const profileName = document.getElementById('profile-name');
+  const profileEmail = document.getElementById('profile-email');
+  const profilePhone = document.getElementById('profile-phone');
+
+  if (profileName) profileName.textContent = user.name || 'Користувач';
+  if (profileEmail) profileEmail.textContent = user.email || '—';
+  if (profilePhone) profilePhone.textContent = user.phone || '—';
+}
+
+// =====================================================
+// DATABASE OPERATIONS - CRUD для CATS
+// =====================================================
+
+/**
+ * Завантажити всіх котів з БД
+ */
+async function loadCats() {
+  try {
+    const result = await apiCall('/cats');
+    if (!result.ok) return [];
+    
+    const catsContainer = document.getElementById('cats-list');
+    const catsTemplate = document.getElementById('cats-template');
+
+    if (!catsContainer) return result.data || [];
+
+    catsContainer.innerHTML = '';
+
+    if (!result.data || result.data.length === 0) {
+      catsContainer.innerHTML = '<p class="empty-message">Котики поки що не додані</p>';
+      return [];
+    }
+
+    result.data.forEach(cat => {
+      const catCard = document.createElement('div');
+      catCard.className = 'cat-card';
+      const imageHtml = cat.image && cat.image.startsWith('http') 
+        ? `<img src="${cat.image}" alt="${cat.name}" class="cat-card__image" />` 
+        : `<div class="cat-avatar">${cat.image || '😺'}</div>`;
+      
+      catCard.innerHTML = `
+        ${imageHtml}
+        <h3>${cat.name || 'Без імені'}</h3>
+        <p><strong>Порода:</strong> ${cat.breed || '—'}</p>
+        <p><strong>Вік:</strong> ${cat.age ? cat.age + ' років' : '—'}</p>
+        <p>${cat.description || 'Опис відсутній'}</p>
+        ${cat.color ? `<p><strong>Колір:</strong> ${cat.color}</p>` : ''}
+      `;
+      catsContainer.appendChild(catCard);
+    });
+
+    return result.data;
+  } catch (err) {
+    console.error('Load cats error:', err);
+    return [];
+  }
+}
+
+// =====================================================
+// DATABASE OPERATIONS - CRUD для EVENTS
+// =====================================================
+
+/**
+ * Завантажити всі події з БД
+ */
+async function loadEvents() {
+  try {
+    const result = await apiCall('/events');
+    if (!result.ok) return [];
+
+    const eventsContainer = document.getElementById('events-list');
+    if (!eventsContainer) return result.data || [];
+
+    eventsContainer.innerHTML = '';
+
+    if (!result.data || result.data.length === 0) {
+      eventsContainer.innerHTML = '<p class="empty-message">Заходів немає</p>';
+      return [];
+    }
+
+    result.data.forEach(event => {
+      const eventCard = document.createElement('div');
+      eventCard.className = 'event-card';
+      eventCard.innerHTML = `
+        <h3>${event.title || 'Без назви'}</h3>
+        <p><strong>Дата:</strong> ${event.date || '—'}</p>
+        <p><strong>Час:</strong> ${event.time || '—'}</p>
+        <p>${event.description || 'Опис відсутній'}</p>
+        <p><strong>Макс учасників:</strong> ${event.maxParticipants || '50'}</p>
+        <span class="event-status" data-status="${event.status || 'upcoming'}">
+          ${event.status === 'upcoming' ? '🔵 Очікується' : event.status === 'ongoing' ? '🟢 Проходить' : '⚫ Завершено'}
+        </span>
+      `;
+      eventsContainer.appendChild(eventCard);
+    });
+
+    return result.data;
+  } catch (err) {
+    console.error('Load events error:', err);
+    return [];
+  }
+}
+
+// =====================================================
+// DATABASE OPERATIONS - CRUD для REVIEWS
+// =====================================================
+
+/**
+ * Завантажити всі відгуки з БД
+ */
+async function loadReviews() {
+  try {
+    const result = await apiCall('/reviews');
+    if (!result.ok) return [];
+
+    const reviewsContainer = document.getElementById('reviews-list');
+    if (!reviewsContainer) return result.data || [];
+
+    reviewsContainer.innerHTML = '';
+
+    if (!result.data || result.data.length === 0) {
+      reviewsContainer.innerHTML = '<p class="empty-message">Відгуків ще немає</p>';
+      return [];
+    }
+
+    result.data.forEach(review => {
+      const reviewCard = document.createElement('div');
+      reviewCard.className = 'review-card';
+      reviewCard.innerHTML = `
+        <div class="review-header">
+          <h4>${review.userName || 'Анонім'}</h4>
+          <span class="review-rating">${'⭐'.repeat(review.rating || 0)}</span>
+        </div>
+        <p>${review.text || 'Без тексту'}</p>
+        <small>${new Date(review.date).toLocaleDateString('uk-UA') || '—'}</small>
+      `;
+      reviewsContainer.appendChild(reviewCard);
+    });
+
+    return result.data;
+  } catch (err) {
+    console.error('Load reviews error:', err);
+    return [];
+  }
+}
+
+/**
+ * Додати новий відгук
+ */
+async function addReview(text, rating) {
+  const result = await apiCall('/reviews', {
+    method: 'POST',
+    body: JSON.stringify({ text, rating })
+  });
+
+  return result;
+}
+
+/**
+ * Налаштувати форму для додавання відгуку
+ */
+function setupReviewForm() {
+  const form = document.getElementById('review-form');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const text = document.getElementById('review-text').value.trim();
+    const rating = document.getElementById('review-rating').value;
+    const errorEl = document.getElementById('review-error');
+
+    if (!text) {
+      showError('review-error', '❌ Будь ласка, напишіть відгук');
+      return;
+    }
+
+    showError('review-error', '⏳ Додавання...');
+
+    const result = await addReview(text, rating);
+
+    if (result.ok) {
+      hideError('review-error');
+      form.reset();
+      // Перезавантажуємо список відгуків
+      await loadReviews();
+      showError('review-error', '✅ Відгук успішно додано!');
+      setTimeout(() => hideError('review-error'), 2000);
+    } else {
+      const errorMsg = result.data.error || 'Помилка при додаванні відгуку';
+      showError('review-error', `❌ ${errorMsg}`);
+    }
+  });
+}
+
+// =====================================================
 // INITIALIZATION
 // =====================================================
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Перевіряємо авторизацію на кожній сторінці
-  await checkAuthStatus();
+  const user = await checkAuthStatus();
 
   // Налаштовуємо форми, якщо вони існують
   setupLoginForm();
   setupRegisterForm();
+  setupReviewForm();
+
+  // Завантажуємо дані залежно від сторінки
+  const pageName = getPageName();
+
+  if (pageName === 'profile.html') {
+    await loadUserProfile();
+  }
+  
+  if (pageName === 'cats.html') {
+    await loadCats();
+  }
+  
+  if (pageName === 'events.html') {
+    await loadEvents();
+  }
+  
+  if (pageName === 'reviews.html') {
+    await loadReviews();
+  }
 });

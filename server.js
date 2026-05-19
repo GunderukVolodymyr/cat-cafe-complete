@@ -12,7 +12,6 @@ require('dotenv').config();
 
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 
 const app = express();
 
@@ -67,8 +66,6 @@ app.use(express.static('public'));
 // ПІДКЛЮЧЕННЯ ДО MONGODB
 // =====================================================
 
-let mongoServer;
-
 async function connectDB() {
   try {
     let mongoUri;
@@ -76,13 +73,11 @@ async function connectDB() {
     if (process.env.NODE_ENV === 'production') {
       // Production: використовуємо MongoDB Atlas
       mongoUri = process.env.MONGODB_URI;
-      console.log('🔗 Pidkljuchajusj do MongoDB Atlas...');
+      console.log('🔗 Підключення до MongoDB Atlas...');
     } else {
-      // Development: використовуємо in-memory MongoDB
-      console.log('🧪 Zapuskaju in-memory MongoDB...');
-      mongoServer = await MongoMemoryServer.create();
-      mongoUri = mongoServer.getUri();
-      console.log('✅ In-memory MongoDB zapushena!');
+      // Development: використовуємо локальну MongoDB
+      mongoUri = 'mongodb://localhost:27017/cat-cafe';
+      console.log('🧪 Підключення до локальної MongoDB...');
     }
     
     await mongoose.connect(mongoUri, {
